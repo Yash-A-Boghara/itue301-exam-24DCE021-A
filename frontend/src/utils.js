@@ -8,7 +8,20 @@ export const VISIT_TYPES = [
   { value: 'video', label: 'Video' },
 ];
 
-export const STATUSES = ['booked', 'completed', 'cancelled'];
+export const STATUSES = ['booked', 'checked-in', 'in-consultation', 'completed', 'cancelled'];
+
+// Doctors move an appointment one step forward
+export const NEXT_STATUS = {
+  booked: 'checked-in',
+  'checked-in': 'in-consultation',
+  'in-consultation': 'completed',
+};
+
+// Backend errors look like { error: { message } }
+export function getErrorMessage(err, fallback) {
+  if (!err.response) return 'Cannot reach the server. Is the backend running?';
+  return err.response.data?.error?.message || fallback;
+}
 
 // "2026-12-08" or "2026-12-08T00:00:00.000Z" -> "08/12/2026"
 export function formatDate(date) {

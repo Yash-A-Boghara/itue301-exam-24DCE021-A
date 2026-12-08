@@ -10,7 +10,10 @@ const errorHandler = (err, req, res, next) => {
   let status = err.status || 500;
   let message = err.message;
 
-  if (err.name === 'ValidationError') status = 400;
+  if (err.name === 'ValidationError') {
+    status = 400;
+    message = Object.values(err.errors || {}).map((e) => e.message).join(', ') || message;
+  }
   else if (err.name === 'CastError') {
     status = 400;
     message = 'Invalid id';

@@ -82,3 +82,8 @@ input:focus, select:focus { outline: 2px solid var(--primary); border-color: tra
   .two-col { grid-template-columns: 1fr; }
   .navbar { padding: 12px 16px; }
 }
+
+.badge-checked-in { background: #fef9c3; color: #a16207; }
+.badge-in-consultation { background: #ffedd5; color: #c2410c; }
+.link-row { text-align: center; margin: 8px 0 0; }
+.link-row a { color: var(--primary); font-weight: 600; }

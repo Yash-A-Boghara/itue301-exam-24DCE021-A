@@ -11,6 +11,7 @@ const format = (a) => ({
   appointmentNo: a.appointmentNo,
   doctorId: a.doctorId?._id || a.doctorId,
   doctorName: a.doctorId?.name,
+  patientName: a.patientId?.name,
   specialization: a.doctorId?.specialization,
   date: a.date,
   timeSlot: a.timeSlot,
@@ -70,6 +71,18 @@ const getMyAppointments = async (req, res) => {
   res.json(list.map(format));
 };
 
+// GET /appointments/doctor - appointments of the logged-in doctor (used by Doctor Panel)
+const getDoctorAppointments = async (req, res) => {
+  const doctor = await Doctor.findOne({ user: req.user.id });
+  if (!doctor) throw new AppError('No doctor profile linked to this account', 404);
+
+  const list = await Appointment.find({ doctorId: doctor._id })
+    .populate('doctorId', 'name specialization')
+    .populate('patientId', 'name')
+    .sort({ date: -1, timeSlot: -1 });
+  res.json(list.map(format));
+};
+
 // PATCH /appointments/:id/cancel - only the owner, only while status is booked
 const cancelAppointment = async (req, res) => {
   const appointment = await findByParam(req.params.id);
@@ -112,4 +125,4 @@ const updateStatus = async (req, res) => {
   res.json({ success: true, appointment: format(appointment) });
 };
 
-module.exports = { createAppointment, getMyAppointments, cancelAppointment, updateStatus };
+module.exports = { createAppointment, getMyAppointments, getDoctorAppointments, cancelAppointment, updateStatus };

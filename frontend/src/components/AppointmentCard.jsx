@@ -9,6 +9,7 @@ function AppointmentCard({
   status,
   fee,
   onCancel,
+  children,
 }) {
   return (
     <div className="card appointment-card">
@@ -25,11 +26,12 @@ function AppointmentCard({
       <p>Time: {timeSlot}</p>
       <p>Fee: ₹{fee}</p>
 
-      {status === 'booked' && (
+      {status === 'booked' && onCancel && (
         <button className="btn btn-danger" onClick={() => onCancel(appointmentNo)}>
           Cancel
         </button>
       )}
+      {children}
     </div>
   );
 }

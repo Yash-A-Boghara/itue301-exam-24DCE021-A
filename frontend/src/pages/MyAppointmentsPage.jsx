@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
 import AppointmentCard from '../components/AppointmentCard';
-import { STATUSES, VISIT_TYPES } from '../utils';
+import { STATUSES, VISIT_TYPES, getErrorMessage } from '../utils';
 
 function MyAppointmentsPage() {
   const [appointments, setAppointments] = useState([]);
@@ -14,7 +14,7 @@ function MyAppointmentsPage() {
     api
       .get('/appointments/my')
       .then((res) => setAppointments(res.data))
-      .catch(() => setError('Could not load appointments.'))
+      .catch((err) => setError(getErrorMessage(err, 'Could not load appointments.')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -27,7 +27,7 @@ function MyAppointmentsPage() {
         )
       );
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not cancel appointment.');
+      setError(getErrorMessage(err, 'Could not cancel appointment.'));
     }
   };
 

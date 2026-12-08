@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
 import DoctorInfoCard from '../components/DoctorInfoCard';
-import { TIME_SLOTS, VISIT_TYPES, calculateFee } from '../utils';
+import { TIME_SLOTS, VISIT_TYPES, calculateFee, getErrorMessage } from '../utils';
+
+// Earliest date that can be picked (YYYY-MM-DD)
+const TODAY = new Date().toLocaleDateString('en-CA');
 
 function BookAppointmentPage() {
   const [doctors, setDoctors] = useState([]);
@@ -16,8 +19,8 @@ function BookAppointmentPage() {
     api
       .get('/doctors')
       .then((res) => setDoctors(res.data.filter((d) => d.isAvailable)))
-      .catch(() =>
-        setMessage({ type: 'error', text: 'Could not load doctors.' })
+      .catch((err) =>
+        setMessage({ type: 'error', text: getErrorMessage(err, 'Could not load doctors.') })
       );
   }, []);
 
@@ -38,7 +41,7 @@ function BookAppointmentPage() {
     } catch (err) {
       setMessage({
         type: 'error',
-        text: err.response?.data?.message || 'Booking failed. Please try again.',
+        text: getErrorMessage(err, 'Booking failed. Please try again.'),
       });
     } finally {
       setLoading(false);
@@ -70,6 +73,7 @@ function BookAppointmentPage() {
         <input
           id="date"
           type="date"
+          min={TODAY}
           value={date}
           onChange={(e) => setDate(e.target.value)}
           required

@@ -10,7 +10,15 @@ const start = async () => {
     process.exit(1);
   }
   await connectDB();
-  app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  server.on('error', (err) => {
+    console.error(
+      err.code === 'EADDRINUSE'
+        ? `Port ${PORT} is already in use. Stop the other server or change PORT in .env`
+        : `Server error: ${err.message}`
+    );
+    process.exit(1);
+  });
 };
 
 start().catch((err) => {

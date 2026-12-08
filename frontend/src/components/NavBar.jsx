@@ -25,7 +25,10 @@ function NavBar() {
             </button>
           </>
         ) : (
-          <NavLink to="/" end>Login</NavLink>
+          <>
+            <NavLink to="/" end>Login</NavLink>
+            <NavLink to="/register">Register</NavLink>
+          </>
         )}
       </div>
     </nav>
