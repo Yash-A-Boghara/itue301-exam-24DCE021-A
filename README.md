@@ -37,3 +37,14 @@ Runs on http://localhost:5173
 
 ## Status
 Project skeleton only; features are yet to be implemented.
+
+## Performance: Lazy Loading (DoctorPanel)
+
+Measured with `npm run build` in `frontend/` (Vite production build).
+
+| Build | Main JS (index) | Main JS gzip | DoctorPanel chunk |
+|-------|-----------------|--------------|-------------------|
+| Before lazy loading (static import) | 326.01 kB | 105.60 kB | none (inside main bundle) |
+| After `React.lazy()` + `Suspense` | 327.18 kB | 106.28 kB | `DoctorPanel-*.js` 0.88 kB (0.46 kB gzip) |
+
+Observation: DoctorPanel is now a separate chunk fetched only when `/doctor` is opened. Because the component is small and reuses shared code (AppointmentCard, api), the main bundle did not shrink; it grew by about 1.2 kB.

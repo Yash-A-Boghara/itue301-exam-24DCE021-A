@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import NavBar from './components/NavBar';
@@ -6,13 +7,16 @@ import LoginPage from './pages/LoginPage';
 import BookAppointmentPage from './pages/BookAppointmentPage';
 import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
+// DoctorPanel is loaded as a separate chunk only when /doctor is opened
+const DoctorPanel = lazy(() => import('./components/DoctorPanel'));
+
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <NavBar />
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/" element={<LoginPage />} />
           <Route
             path="/book"
             element={
@@ -22,14 +26,24 @@ function App() {
             }
           />
           <Route
-            path="/appointments"
+            path="/my-appointments"
             element={
               <ProtectedRoute>
                 <MyAppointmentsPage />
               </ProtectedRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/book" replace />} />
+          <Route
+            path="/doctor"
+            element={
+              <ProtectedRoute allowedRole="doctor">
+                <Suspense fallback={<p className="page muted">Loading doctor tools...</p>}>
+                  <DoctorPanel />
+                </Suspense>
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

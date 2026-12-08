@@ -1,9 +1,14 @@
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-function ProtectedRoute({ children }) {
-  const { user } = useAuth();
-  if (!user) return <Navigate to="/login" replace />;
+// allowedRole (optional): only this role may open the route
+function ProtectedRoute({ children, allowedRole }) {
+  const { token, role } = useAuth();
+
+  if (!token) return <Navigate to="/" replace />;
+  if (allowedRole && role !== allowedRole) {
+    return <Navigate to="/my-appointments" replace />;
+  }
   return children;
 }
 

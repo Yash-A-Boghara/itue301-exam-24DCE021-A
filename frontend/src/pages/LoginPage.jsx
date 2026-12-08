@@ -3,22 +3,24 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 function LoginPage() {
-  const { user, login } = useAuth();
+  const { token, role, login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (user) return <Navigate to="/book" replace />;
+  if (token) {
+    return <Navigate to={role === 'doctor' ? '/doctor' : '/book'} replace />;
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
-      navigate('/book');
+      const loggedIn = await login(email, password);
+      navigate(loggedIn.role === 'doctor' ? '/doctor' : '/book');
     } catch (err) {
       setError(err.response?.data?.message || 'Login failed. Please try again.');
     } finally {

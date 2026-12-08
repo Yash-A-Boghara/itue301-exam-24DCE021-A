@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
-import DoctorPanel from '../components/DoctorPanel';
+import DoctorInfoCard from '../components/DoctorInfoCard';
 import { TIME_SLOTS, VISIT_TYPES, calculateFee } from '../utils';
 
 function BookAppointmentPage() {
@@ -110,7 +110,7 @@ function BookAppointmentPage() {
         </button>
       </form>
 
-      <DoctorPanel doctor={selectedDoctor} />
+      <DoctorInfoCard doctor={selectedDoctor} />
     </div>
   );
 }
