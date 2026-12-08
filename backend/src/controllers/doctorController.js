@@ -56,7 +56,9 @@ const updateDoctor = async (req, res) => {
   // The saved data changed, so the cached list is outdated - remove it.
   // The next GET /doctors reads fresh data from MongoDB (X-Cache: MISS).
   cache.del(DOCTORS_KEY);
-  res.json({ success: true, doctor });
+  // Do not send the internal login-account id to the client
+  const { user, ...publicDoctor } = doctor.toObject();
+  res.json({ success: true, doctor: publicDoctor });
 };
 
 module.exports = { getDoctors, updateDoctor };
