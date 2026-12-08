@@ -2,8 +2,11 @@ const crypto = require('crypto');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 const AppError = require('../utils/AppError');
+const { appointmentEvents, APPOINTMENT_BOOKED } = require('../events/appointmentEvents');
 const { NEXT_STATUS } = require('../utils/constants');
 const { calculateFee, isObjectId } = require('../utils/helpers');
+
+const time = () => new Date().toISOString().slice(11, 23);
 
 // Shape sent to the frontend (doctorId is populated when we have the doctor)
 const format = (a) => ({
@@ -32,6 +35,7 @@ const findByParam = (id) =>
 // The fee is never read from the request body - it is calculated here.
 const createAppointment = async (req, res) => {
   const { doctorId, date, timeSlot, visitType } = req.body;
+  console.log(`[BOOKING ${time()}] 1. Request received`);
 
   const doctor = await Doctor.findById(doctorId);
   if (!doctor || !doctor.isAvailable) {
@@ -59,8 +63,24 @@ const createAppointment = async (req, res) => {
     fee: calculateFee(doctor.consultationFee, visitType),
   });
 
+  console.log(`[BOOKING ${time()}] 2. Appointment saved (${appointment.appointmentNo})`);
+
   appointment.doctorId = doctor;
   res.status(201).json({ success: true, appointment: format(appointment) });
+  console.log(`[BOOKING ${time()}] 3. API response sent`);
+
+  // Fire the event AFTER the response. The listener runs in the background.
+  try {
+    appointmentEvents.emit(APPOINTMENT_BOOKED, {
+      appointmentNo: appointment.appointmentNo,
+      patientId: String(appointment.patientId),
+      doctorName: doctor.name,
+      date,
+      timeSlot,
+    });
+  } catch (err) {
+    console.error(`[BOOKING] Event listener error: ${err.message}`);
+  }
 };
 
 // GET /appointments/my - only the logged-in patient's appointments, newest date first

@@ -1,10 +1,21 @@
 const Doctor = require('../models/Doctor');
 const AppError = require('../utils/AppError');
 const { isObjectId } = require('../utils/helpers');
+const { cache, DOCTORS_KEY, TTL_SECONDS } = require('../utils/cache');
 
-// GET /doctors
+// GET /doctors - cached for 60 seconds
+// X-Cache: HIT  -> answer came from node-cache (no database call)
+// X-Cache: MISS -> answer came from MongoDB and was stored in the cache
 const getDoctors = async (req, res) => {
-  const doctors = await Doctor.find().select('-user').sort('name');
+  const cached = cache.get(DOCTORS_KEY);
+  if (cached) {
+    res.set('X-Cache', 'HIT');
+    return res.json(cached);
+  }
+
+  const doctors = await Doctor.find().select('-user').sort('name').lean();
+  cache.set(DOCTORS_KEY, doctors, TTL_SECONDS);
+  res.set('X-Cache', 'MISS');
   res.json(doctors);
 };
 
@@ -19,7 +30,7 @@ const updateDoctor = async (req, res) => {
     throw new AppError('You can only update your own profile', 403);
   }
 
-  const { specialization, consultationFee } = req.body;
+  const { specialization, consultationFee, isAvailable } = req.body;
 
   if (specialization !== undefined) {
     if (typeof specialization !== 'string' || !specialization.trim()) {
@@ -34,7 +45,17 @@ const updateDoctor = async (req, res) => {
     doctor.consultationFee = consultationFee;
   }
 
+  if (isAvailable !== undefined) {
+    if (typeof isAvailable !== 'boolean') {
+      throw new AppError('isAvailable must be true or false', 400);
+    }
+    doctor.isAvailable = isAvailable;
+  }
+
   await doctor.save();
+  // The saved data changed, so the cached list is outdated - remove it.
+  // The next GET /doctors reads fresh data from MongoDB (X-Cache: MISS).
+  cache.del(DOCTORS_KEY);
   res.json({ success: true, doctor });
 };
 

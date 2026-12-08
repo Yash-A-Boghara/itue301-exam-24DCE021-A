@@ -5,11 +5,14 @@ const { notFound, errorHandler } = require('./middleware/errorHandlers');
 const authRoutes = require('./routes/authRoutes');
 const doctorRoutes = require('./routes/doctorRoutes');
 const appointmentRoutes = require('./routes/appointmentRoutes');
+const { registerSmsReminderListener } = require('./events/smsReminderListener');
 
 const app = express();
 
+registerSmsReminderListener();
+
 app.use(requestLogger);
-app.use(cors({ origin: process.env.CLIENT_URL }));
+app.use(cors({ origin: process.env.CLIENT_URL, exposedHeaders: ['X-Cache'] }));
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
