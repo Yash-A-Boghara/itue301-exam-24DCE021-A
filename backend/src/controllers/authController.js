@@ -12,7 +12,7 @@ const signToken = (user) =>
 
 // POST /auth/register - always creates a patient (any role in body is ignored)
 const register = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, phone } = req.body;
 
   if (!name || !email || !password) {
     throw new AppError('Name, email and password are required', 400);
@@ -28,7 +28,7 @@ const register = async (req, res) => {
   if (exists) throw new AppError('Email already registered', 409);
 
   const hashed = await bcrypt.hash(password, 10);
-  const user = await User.create({ name, email, password: hashed, role: 'patient' });
+  const user = await User.create({ name, email, phone, password: hashed, role: 'patient' });
 
   res.status(201).json({ success: true, token: signToken(user), user: publicUser(user) });
 };

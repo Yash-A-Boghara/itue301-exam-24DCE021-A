@@ -4,6 +4,12 @@ const TIME_SLOTS = [
 ];
 const VISIT_TYPES = ['in-person', 'video'];
 const ROLES = ['patient', 'doctor', 'admin'];
-const STATUSES = ['booked', 'completed', 'cancelled'];
+const STATUSES = ['booked', 'checked-in', 'in-consultation', 'completed', 'cancelled'];
+// Doctors may only move an appointment one step forward
+const NEXT_STATUS = {
+  booked: 'checked-in',
+  'checked-in': 'in-consultation',
+  'in-consultation': 'completed',
+};
 
-module.exports = { TIME_SLOTS, VISIT_TYPES, ROLES, STATUSES };
+module.exports = { TIME_SLOTS, VISIT_TYPES, ROLES, STATUSES, NEXT_STATUS };

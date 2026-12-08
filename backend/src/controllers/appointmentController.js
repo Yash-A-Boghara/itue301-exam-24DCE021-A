@@ -2,14 +2,16 @@ const crypto = require('crypto');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
 const AppError = require('../utils/AppError');
+const { NEXT_STATUS } = require('../utils/constants');
 const { calculateFee, isObjectId } = require('../utils/helpers');
 
-// Shape sent to the frontend
+// Shape sent to the frontend (doctorId is populated when we have the doctor)
 const format = (a) => ({
   _id: a._id,
   appointmentNo: a.appointmentNo,
-  doctorId: a.doctor?._id || a.doctor,
-  doctorName: a.doctor?.name,
+  doctorId: a.doctorId?._id || a.doctorId,
+  doctorName: a.doctorId?.name,
+  specialization: a.doctorId?.specialization,
   date: a.date,
   timeSlot: a.timeSlot,
   visitType: a.visitType,
@@ -17,55 +19,67 @@ const format = (a) => ({
   fee: a.fee,
 });
 
+// e.g. APT-LX3K9Q2A7F1C (time based part + random part, so it is unique)
 const newAppointmentNo = () =>
-  `APT-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  `APT-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
 // :id can be the MongoDB _id or the appointmentNo
 const findByParam = (id) =>
-  Appointment.findOne(isObjectId(id) ? { _id: id } : { appointmentNo: id }).populate('doctor');
+  Appointment.findOne(isObjectId(id) ? { _id: id } : { appointmentNo: id }).populate('doctorId');
 
 // POST /appointments (body already checked by validateAppointment)
+// The fee is never read from the request body - it is calculated here.
 const createAppointment = async (req, res) => {
   const { doctorId, date, timeSlot, visitType } = req.body;
 
   const doctor = await Doctor.findById(doctorId);
-  if (!doctor) throw new AppError('Doctor not found', 404);
+  if (!doctor || !doctor.isAvailable) {
+    throw new AppError('Doctor does not exist or is not available', 400);
+  }
 
-  const taken = await Appointment.findOne({ doctor: doctorId, date, timeSlot, status: 'booked' });
+  // Cancelled appointments do not block the slot
+  const taken = await Appointment.findOne({
+    doctorId,
+    date,
+    timeSlot,
+    status: { $ne: 'cancelled' },
+  });
   if (taken) throw new AppError('This time slot is already booked', 409);
 
+  // If two requests arrive together, the unique index rejects the second
+  // one and the error handler turns it into 409.
   const appointment = await Appointment.create({
     appointmentNo: newAppointmentNo(),
-    patient: req.user.id,
-    doctor: doctorId,
+    patientId: req.user.id,
+    doctorId,
     date,
     timeSlot,
     visitType,
     fee: calculateFee(doctor.consultationFee, visitType),
   });
 
-  appointment.doctor = doctor;
+  appointment.doctorId = doctor;
   res.status(201).json({ success: true, appointment: format(appointment) });
 };
 
-// GET /appointments/my
+// GET /appointments/my - only the logged-in patient's appointments, newest date first
 const getMyAppointments = async (req, res) => {
-  const list = await Appointment.find({ patient: req.user.id })
-    .populate('doctor')
-    .sort({ date: 1, timeSlot: 1 });
+  const list = await Appointment.find({ patientId: req.user.id })
+    .populate('doctorId', 'name specialization')
+    .sort({ date: -1, timeSlot: -1 });
   res.json(list.map(format));
 };
 
-// PATCH /appointments/:id/cancel - owner (or admin) cancels a booked appointment
+// PATCH /appointments/:id/cancel - only the owner, only while status is booked
 const cancelAppointment = async (req, res) => {
   const appointment = await findByParam(req.params.id);
   if (!appointment) throw new AppError('Appointment not found', 404);
 
-  if (req.user.role !== 'admin' && String(appointment.patient) !== req.user.id) {
+  if (String(appointment.patientId) !== req.user.id) {
     throw new AppError('You can only cancel your own appointments', 403);
   }
   if (appointment.status !== 'booked') {
-    throw new AppError(`Cannot cancel a ${appointment.status} appointment`, 400);
+    throw new AppError(`Only booked appointments can be cancelled (this one is ${appointment.status})`, 400);
   }
 
   appointment.status = 'cancelled';
@@ -73,21 +87,24 @@ const cancelAppointment = async (req, res) => {
   res.json({ success: true, appointment: format(appointment) });
 };
 
-// PATCH /appointments/:id/status - doctor (own patients) or admin
+// PATCH /appointments/:id/status - the doctor moves it one step forward:
+// booked -> checked-in -> in-consultation -> completed
 const updateStatus = async (req, res) => {
   const { status } = req.body;
-  if (!['completed', 'cancelled'].includes(status)) {
-    throw new AppError('Status must be completed or cancelled', 400);
-  }
 
   const appointment = await findByParam(req.params.id);
   if (!appointment) throw new AppError('Appointment not found', 404);
 
-  if (req.user.role === 'doctor' && String(appointment.doctor.user) !== req.user.id) {
+  if (String(appointment.doctorId.user) !== req.user.id) {
     throw new AppError('This appointment does not belong to you', 403);
   }
-  if (appointment.status !== 'booked') {
-    throw new AppError(`Appointment is already ${appointment.status}`, 400);
+
+  const allowedNext = NEXT_STATUS[appointment.status];
+  if (!allowedNext) {
+    throw new AppError(`A ${appointment.status} appointment cannot be changed`, 400);
+  }
+  if (status !== allowedNext) {
+    throw new AppError(`Invalid transition: ${appointment.status} -> ${status}. Next allowed status is ${allowedNext}`, 400);
   }
 
   appointment.status = status;

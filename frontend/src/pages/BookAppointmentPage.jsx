@@ -15,7 +15,7 @@ function BookAppointmentPage() {
   useEffect(() => {
     api
       .get('/doctors')
-      .then((res) => setDoctors(res.data))
+      .then((res) => setDoctors(res.data.filter((d) => d.isAvailable)))
       .catch(() =>
         setMessage({ type: 'error', text: 'Could not load doctors.' })
       );
